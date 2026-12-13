@@ -218,7 +218,7 @@ func TestMeshAdapterConfigHandlerDeleteUpdatesTrackerAfterPersistence(t *testing
 			recordPreferencesErr: &models.PreferenceSavedButRemoteSyncNotQueuedError{
 				Err: fmt.Errorf("remote preference queue is full"),
 			},
-			wantStatus:          http.StatusOK,
+			wantStatus:          http.StatusServiceUnavailable,
 			wantTrackerCount:    1,
 			wantPreferenceCount: 1,
 		},

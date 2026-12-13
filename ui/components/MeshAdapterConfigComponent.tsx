@@ -296,6 +296,39 @@ const MeshAdapterConfigComponent = () => {
         dispatch(updateAdaptersInfo({ meshAdapters: result }));
       }
     } catch (error) {
+      if (isPreferenceSavedLocallyError(error)) {
+        let updatedAdapters;
+        try {
+          const refreshed = await getUserPref();
+          if (
+            !refreshed?.isError &&
+            !refreshed?.error &&
+            Array.isArray(refreshed?.data?.meshAdapters)
+          ) {
+            updatedAdapters = refreshed.data.meshAdapters;
+          }
+        } catch {
+          updatedAdapters = undefined;
+        }
+
+        if (!updatedAdapters) {
+          updatedAdapters = meshAdapters;
+        }
+        updatedAdapters = updatedAdapters.filter(
+          (adapter) => adapter.adapterLocation !== adapterLoc,
+        );
+
+        updateProgress({ showProgress: false });
+        setMeshAdapters(updatedAdapters);
+        notify({
+          message:
+            'Adapter removed locally, but remote synchronization was not queued.',
+          event_type: EVENT_TYPES.WARNING,
+        });
+        dispatch(updateAdaptersInfo({ meshAdapters: updatedAdapters }));
+        return;
+      }
+
       handleError('Adapter was not removed due to an error')(error);
     } finally {
       isDeletingRef.current = false;

@@ -273,6 +273,62 @@ describe('MeshAdapterConfigComponent - Adapter Deletion Confirmation', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('updates and warns from GET preferences when DELETE returns a local-save 503', async () => {
+    showPrompt.mockResolvedValue('DELETE');
+    const persisted = [defaultAdapters[1]];
+    manageAdapterMutator.mockReturnValue({
+      unwrap: () => Promise.reject(makeAdapterPrefSavedLocallyError()),
+    });
+    getUserPrefTrigger.mockResolvedValue({
+      data: { meshAdapters: defaultAdapters },
+    });
+
+    const user = userEvent.setup();
+    render(<MeshAdapterConfigComponent />);
+
+    await user.click(screen.getByTestId('chip-delete-btn-localhost:10000'));
+
+    expect(getUserPrefTrigger).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Adapter removed locally, but remote synchronization was not queued.',
+        event_type: { type: 'warning' },
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'adapter/updateAdaptersInfo',
+      payload: { meshAdapters: persisted },
+    });
+    expect(screen.queryByTestId('adapter-chip-localhost:10000')).not.toBeInTheDocument();
+  });
+
+  it('falls back to removing the target locally when DELETE 503 preference refresh fails', async () => {
+    showPrompt.mockResolvedValue('DELETE');
+    manageAdapterMutator.mockReturnValue({
+      unwrap: () => Promise.reject(makeAdapterPrefSavedLocallyError()),
+    });
+    getUserPrefTrigger.mockResolvedValue({
+      isError: true,
+      error: 'preferences unavailable',
+    });
+
+    const user = userEvent.setup();
+    render(<MeshAdapterConfigComponent />);
+
+    await user.click(screen.getByTestId('chip-delete-btn-localhost:10000'));
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'adapter/updateAdaptersInfo',
+      payload: { meshAdapters: [defaultAdapters[1]] },
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Adapter removed locally, but remote synchronization was not queued.',
+        event_type: { type: 'warning' },
+      }),
+    );
+  });
+
   it('allows clicking delete on another adapter while first prompt is waiting, without locking', async () => {
     // Keep the prompt unresolved for the first adapter
     let resolveFirstPrompt: (val: string) => void;
